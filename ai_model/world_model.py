@@ -1,3 +1,4 @@
+
 import torch
 import torch.nn as nn
 
@@ -7,46 +8,86 @@ class WorldModel(nn.Module):
     def __init__(self):
         super().__init__()
 
-        # Process the warehouse image
-        self.image_encoder = nn.Sequential(
-            nn.Conv2d(3, 16, kernel_size=3, stride=2, padding=1),
+        # Image + 4 action channels
+        self.encoder = nn.Sequential(
+            nn.Conv2d(7, 32, kernel_size=3, stride=2, padding=1),
             nn.ReLU(),
-            nn.Conv2d(16, 32, kernel_size=3, stride=2, padding=1),
+
+            nn.Conv2d(32, 64, kernel_size=3, stride=2, padding=1),
             nn.ReLU(),
-            nn.Flatten()
+
+            nn.Conv2d(64, 128, kernel_size=3, padding=1),
+            nn.ReLU()
         )
 
-        # Combine image features and action
-        self.combined = nn.Sequential(
-            nn.Linear(32 * 32 * 32 + 4, 128),
+        # Decode features into the predicted frame
+        self.decoder = nn.Sequential(
+            nn.ConvTranspose2d(
+                128, 64, kernel_size=4, stride=2, padding=1
+            ),
             nn.ReLU(),
-            nn.Linear(128, 3 * 128 * 128),
+
+            nn.ConvTranspose2d(
+                64, 32, kernel_size=4, stride=2, padding=1
+            ),
+            nn.ReLU(),
+
+            nn.Conv2d(32, 3, kernel_size=3, padding=1),
             nn.Sigmoid()
         )
 
     def forward(self, image, action):
 
-        image_features = self.image_encoder(image)
+        batch_size, _, height, width = image.shape
 
-        combined_input = torch.cat(
-            (image_features, action), dim=1
+        # Convert action into spatial feature maps
+        action_map = action.view(batch_size, 4, 1, 1)
+
+        action_map = action_map.expand(
+            -1, -1, height, width
         )
 
-        prediction = self.combined(combined_input)
+        # Combine image and action
+        combined_input = torch.cat(
+            (image, action_map), dim=1
+        )
 
-        prediction = prediction.view(-1, 3, 128, 128)
+        # Encode and decode
+        features = self.encoder(combined_input)
+
+        prediction = self.decoder(features)
 
         return prediction
 
 
-# Test the model
-model = WorldModel()
 
-image = torch.rand(1, 3, 128, 128)
-action = torch.tensor([[1.0, 0.0, 0.0, 0.0]])
+if __name__ == "__main__":
+    model = WorldModel()
+    model.eval()
 
-output = model(image, action)
+    image = torch.rand(1, 3, 128, 128)
 
-print("Input Image Shape:", image.shape)
-print("Input Action Shape:", action.shape)
-print("Predicted Frame Shape:", output.shape)
+    actions = {
+        "W - Forward": [1., 0., 0., 0.],
+        "A - Left":    [0., 1., 0., 0.],
+        "S - Backward":[0., 0., 1., 0.],
+        "D - Right":   [0., 0., 0., 1.]
+    }
+
+    predictions = {}
+
+    with torch.no_grad():
+        for name, values in actions.items():
+            action = torch.tensor([values])
+            output = model(image, action)
+
+            predictions[name] = output
+
+            print(f"\nAction: {name}")
+            print("Output Shape:", output.shape)
+            print("Minimum:", output.min().item())
+            print("Maximum:", output.max().item())
+            print("Mean:", output.mean().item())
+
+    print("\nAction Consistency Test Completed!")
+
