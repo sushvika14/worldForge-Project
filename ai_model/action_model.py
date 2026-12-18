@@ -1,30 +1,43 @@
+
 import torch
 import torch.nn as nn
 
-# Define a simple neural network
-class ActionModel(nn.Module):
 
-    def __init__(self):
+class ActionModel(nn.Module):
+    """
+    Converts encoded keyboard actions into learned action embeddings.
+    Input:  (batch_size, 4)
+    Output: (batch_size, 16)
+    """
+
+    def __init__(self, input_dim=4, embedding_dim=16):
         super().__init__()
 
-        self.network = nn.Sequential(
-            nn.Linear(4, 8),
+        self.embedding = nn.Sequential(
+            nn.Linear(input_dim, 32),
             nn.ReLU(),
-            nn.Linear(8, 4)
+            nn.Linear(32, embedding_dim)
         )
 
-    def forward(self, x):
-        return self.network(x)
+    def forward(self, action):
+        if action.ndim != 2 or action.shape[1] != 4:
+            raise ValueError(
+                "Expected action tensor with shape (batch_size, 4)"
+            )
+
+        return self.embedding(action.float())
 
 
-# Create the model
-model = ActionModel()
+if __name__ == "__main__":
+    from action_encoder import encode_action_batch
 
-# Example: W action
-action = torch.tensor([[1.0, 0.0, 0.0, 0.0]])
+    model = ActionModel()
 
-# Get model output
-output = model(action)
+    actions = encode_action_batch(["W", "A", "S", "D"])
 
-print("Input Action:", action)
-print("Model Output:", output)
+    embeddings = model(actions)
+
+    print("Input shape:", actions.shape)
+    print("Embedding shape:", embeddings.shape)
+    print("Embedding dtype:", embeddings.dtype)
+    print("Action embedding test completed!")
