@@ -23,43 +23,51 @@ def main():
     )
 
     actions = np.load(DATA_DIR / "action_sequences.npy")
-
     split = int(len(current) * 0.8)
-
-    # Compare action counts across the full dataset and both splits
-    full_actions = np.load(DATA_DIR / "action_sequences.npy")
 
     print("\nFull Dataset vs Holdout Action Counts")
     print("-------------------------------------")
 
     for name, data in [
-        ("Full dataset", full_actions),
-        ("Training data", full_actions[:split]),
-        ("Holdout data", full_actions[split:])
+        ("Full dataset", actions),
+        ("Training data", actions[:split]),
+        ("Holdout data", actions[split:])
     ]:
         print(f"\n{name}:")
-        print("Forward:", data[:, :, 0].sum())
-        print("Back:", data[:, :, 1].sum())
-        print("Left:", data[:, :, 2].sum())
-        print("Right:", data[:, :, 3].sum())
+        for i, action_name in enumerate(["Forward", "Back", "Left", "Right"]):
+            print(f"{action_name}:", data[:, :, i].sum())
 
-    # Use the holdout data for evaluation
     current = current[split:]
     next_latents = next_latents[split:]
     actions = actions[split:]
 
-    # Channel order: forward, back, left, right
     left_present = actions[:, :, 2].sum(axis=1) > 0
     right_present = actions[:, :, 3].sum(axis=1) > 0
+    forward_present = actions[:, :, 0].sum(axis=1) > 0
+    back_present = actions[:, :, 1].sum(axis=1) > 0
 
-    left_only = left_present & ~right_present
-    right_only = right_present & ~left_present
+    left_only = (
+        left_present
+        & ~forward_present
+        & ~back_present
+        & ~right_present
+    )
+
+    right_only = (
+        right_present
+        & ~forward_present
+        & ~back_present
+        & ~left_present
+    )
+
     both_present = left_present & right_present
 
     print("\nAction Sequence Counts")
     print("----------------------")
-    print("Left-only sequences:", left_only.sum())
-    print("Right-only sequences:", right_only.sum())
+    print("Pure Left sequences:", left_only.sum())
+    print("Pure Left indices:", np.where(left_only)[0] + split)
+    print("Pure Right sequences:", right_only.sum())
+    print("Pure Right indices:", np.where(right_only)[0] + split)
     print("Sequences containing both:", both_present.sum())
     print("Sequences containing left:", left_present.sum())
     print("Sequences containing right:", right_present.sum())
@@ -107,15 +115,13 @@ def main():
     left_count, left_mse, left_baseline = evaluate(left_only)
     right_count, right_mse, right_baseline = evaluate(right_only)
 
-    print("\nActual Left-Right Evaluation")
-    print("----------------------------")
-    print("Left-only samples:", left_count)
-    print("Right-only samples:", right_count)
-
-    print("\nLeft Model MSE:", left_mse)
+    print("\nPure Left-Right Evaluation")
+    print("--------------------------")
+    print("Pure Left samples:", left_count)
+    print("Left Model MSE:", left_mse)
     print("Left Baseline MSE:", left_baseline)
-
-    print("\nRight Model MSE:", right_mse)
+    print("Pure Right samples:", right_count)
+    print("Right Model MSE:", right_mse)
     print("Right Baseline MSE:", right_baseline)
 
 
