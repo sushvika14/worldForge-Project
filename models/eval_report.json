@@ -1,0 +1,22 @@
+{
+  "val_episode_id": 38,
+  "ddim_steps": 8,
+  "single_step_mean_psnr_db": 16.887,
+  "autoregressive_step_psnrs_db": [
+    18.009,
+    15.094,
+    14.93,
+    16.321,
+    15.644,
+    16.183
+  ],
+  "autoregressive_mean_psnr_db": 16.03,
+  "actions_tested": [
+    "TURN_LEFT",
+    "BACKWARD",
+    "TURN_RIGHT",
+    "BACKWARD",
+    "TURN_LEFT",
+    "TURN_RIGHT"
+  ]
+}
